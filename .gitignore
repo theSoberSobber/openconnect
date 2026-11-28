@@ -71,3 +71,4 @@ file-list.txt
 /openconnect-installer*.exe
 /tap-windows*.exe
 /vpnc-script-win.js
+build-test*/
