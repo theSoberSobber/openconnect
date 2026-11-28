@@ -1516,6 +1516,9 @@ int ingest_strap_privkey(struct openconnect_info *vpninfo, unsigned char *der, i
 
 /* mainloop.c */
 int tun_mainloop(struct openconnect_info *vpninfo, int *timeout, int readable, int did_work);
+
+/* dns-attrib.c */
+int oc_dns_attrib_rewrite(unsigned char *pkt, int len, int alloc);
 int queue_new_packet(struct openconnect_info *vpninfo,
 		     struct pkt_q *q, void *buf, int len);
 int keepalive_action(struct keepalive_info *ka, int *timeout);
