@@ -314,8 +314,11 @@ endif
 
 $(OC_SYSROOT)/lib/liblz4.a: $(OC_SYSROOT) $(LZ4_DIR)/Makefile
 	$(MAKE) -C $(LZ4_DIR)/lib \
+		PREFIX=$(OC_SYSROOT)/.. \
 		LIBDIR=$(OC_SYSROOT)/lib \
 		INCLUDEDIR=$(OC_SYSROOT)/include \
+		BINDIR=$(OC_SYSROOT)/bin \
+		MANDIR=$(OC_SYSROOT)/share/man \
 		CFLAGS="$(EXTRA_CFLAGS) $(LZ4_EXTRA_CFLAGS)" \
 		BUILD_SHARED=no \
 		install
