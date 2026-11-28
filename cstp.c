@@ -248,6 +248,8 @@ static int start_cstp_connection(struct openconnect_info *vpninfo, int strap_rek
 	buf_append(reqbuf, "User-Agent: %s\r\n", vpninfo->useragent);
 	buf_append(reqbuf, "Cookie: webvpn=%s\r\n", http_get_cookie(vpninfo, "webvpn"));
 	buf_append(reqbuf, "X-CSTP-Version: 1\r\n");
+	/* ask the gateway to accept the per-packet metadata container */
+	buf_append(reqbuf, "X-CSTP-Metadata: tlv1\r\n");
 	buf_append(reqbuf, "X-CSTP-Hostname: %s\r\n", vpninfo->localname);
 
 #ifdef HAVE_HPKE_SUPPORT
@@ -405,6 +407,13 @@ static int start_cstp_connection(struct openconnect_info *vpninfo, int strap_rek
 		colon++;
 		if (*colon == ' ')
 			colon++;
+
+		/* The gateway only echoes this when it will strip the container. */
+		if (!strcasecmp(buf, "X-CSTP-Metadata") && strstr(colon, "tlv1")) {
+			vpninfo->cstp_metadata = 1;
+			vpn_progress(vpninfo, PRG_INFO,
+				     _("Gateway accepted per-packet metadata (tlv1)\n"));
+		}
 
 		if (strncmp(buf, "X-DTLS-", 7) &&
 		    strncmp(buf, "X-CSTP-", 7) &&

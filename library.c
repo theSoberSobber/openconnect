@@ -348,6 +348,15 @@ int openconnect_setup_dtls(struct openconnect_info *vpninfo,
 			   int attempt_period)
 
 {
+	/* DTLS packets bypass the CSTP framing, so they would arrive without
+	 * the metadata container; keep everything on CSTP while negotiated. */
+	if (vpninfo->cstp_metadata) {
+		vpn_progress(vpninfo, PRG_INFO,
+			     _("DTLS disabled: per-packet metadata is in use\n"));
+		vpninfo->dtls_attempt_period = 0;
+		return 0;
+	}
+
 	vpninfo->dtls_attempt_period = attempt_period;
 	if (vpninfo->proto->udp_setup)
 		return vpninfo->proto->udp_setup(vpninfo);
@@ -1371,6 +1380,12 @@ void openconnect_set_protect_socket_handler(struct openconnect_info *vpninfo,
 					    openconnect_protect_socket_vfn protect_socket)
 {
 	vpninfo->protect_socket = protect_socket;
+}
+
+void openconnect_set_uid_lookup_handler(struct openconnect_info *vpninfo,
+					openconnect_uid_lookup_vfn uid_lookup)
+{
+	vpninfo->uid_lookup = uid_lookup;
 }
 
 void openconnect_override_getaddrinfo(struct openconnect_info *vpninfo, openconnect_getaddrinfo_vfn gai_fn)

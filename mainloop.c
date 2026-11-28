@@ -69,6 +69,11 @@ int tun_mainloop(struct openconnect_info *vpninfo, int *timeout, int readable, i
 			if (os_read_tun(vpninfo, out_pkt))
 				break;
 
+			/* prepend application attribution when negotiated */
+			out_pkt->len = oc_cstp_meta_prepend(vpninfo, out_pkt->data,
+							    out_pkt->len,
+							    out_pkt->alloc_len);
+
 			vpninfo->stats.tx_pkts++;
 			vpninfo->stats.tx_bytes += out_pkt->len;
 			work_done = 1;
