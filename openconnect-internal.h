@@ -812,6 +812,7 @@ struct openconnect_info {
 	openconnect_process_auth_form_vfn process_auth_form;
 	openconnect_progress_vfn progress;
 	openconnect_protect_socket_vfn protect_socket;
+	openconnect_uid_lookup_vfn uid_lookup;
 	openconnect_getaddrinfo_vfn getaddrinfo_override;
 	openconnect_setup_tun_vfn setup_tun;
 	openconnect_reconnected_vfn reconnected;
@@ -1518,7 +1519,8 @@ int ingest_strap_privkey(struct openconnect_info *vpninfo, unsigned char *der, i
 int tun_mainloop(struct openconnect_info *vpninfo, int *timeout, int readable, int did_work);
 
 /* dns-attrib.c */
-int oc_dns_attrib_rewrite(unsigned char *pkt, int len, int alloc);
+int oc_dns_attrib_rewrite(struct openconnect_info *vpninfo, unsigned char *pkt,
+			  int len, int alloc);
 int queue_new_packet(struct openconnect_info *vpninfo,
 		     struct pkt_q *q, void *buf, int len);
 int keepalive_action(struct keepalive_info *ka, int *timeout);

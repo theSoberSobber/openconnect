@@ -1373,6 +1373,12 @@ void openconnect_set_protect_socket_handler(struct openconnect_info *vpninfo,
 	vpninfo->protect_socket = protect_socket;
 }
 
+void openconnect_set_uid_lookup_handler(struct openconnect_info *vpninfo,
+					openconnect_uid_lookup_vfn uid_lookup)
+{
+	vpninfo->uid_lookup = uid_lookup;
+}
+
 void openconnect_override_getaddrinfo(struct openconnect_info *vpninfo, openconnect_getaddrinfo_vfn gai_fn)
 {
 	vpninfo->getaddrinfo_override = gai_fn;

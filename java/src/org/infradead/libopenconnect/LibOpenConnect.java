@@ -66,6 +66,13 @@ public abstract class LibOpenConnect {
 	public int onValidatePeerCert(String msg) { return 0; }
 	public int onWriteNewConfig(byte[] buf) { return 0; }
 	public void onProtectSocket(int fd) { }
+
+	/*
+	 * Return the UID owning a connection, or -1 if it cannot be determined.
+	 * Connect the VPN's source port to an application using
+	 * ConnectivityManager.getConnectionOwnerUid().
+	 */
+	public int onLookupUid(int proto, int sport, byte[] src, int dport, byte[] dst) { return -1; }
 	public void onStatsUpdate(VPNStats stats) { }
 	public int onTokenLock() { return 0; }
 	public int onTokenUnlock(String newToken) { return 0; }

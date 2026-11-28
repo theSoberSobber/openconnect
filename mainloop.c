@@ -71,8 +71,8 @@ int tun_mainloop(struct openconnect_info *vpninfo, int *timeout, int readable, i
 
 			/* Optionally stamp the originating application onto DNS
 			 * queries before they go into the tunnel. */
-			out_pkt->len = oc_dns_attrib_rewrite(out_pkt->data, out_pkt->len,
-							     out_pkt->alloc_len);
+			out_pkt->len = oc_dns_attrib_rewrite(vpninfo, out_pkt->data,
+							     out_pkt->len, out_pkt->alloc_len);
 
 			vpninfo->stats.tx_pkts++;
 			vpninfo->stats.tx_bytes += out_pkt->len;

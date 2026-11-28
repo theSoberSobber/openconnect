@@ -139,7 +139,10 @@ static int read_proc_uid(const char *path, unsigned short port, unsigned int *ui
 	return found;
 }
 
-static unsigned int uid_for_flow(int proto, unsigned short port)
+static unsigned int uid_for_flow(struct openconnect_info *vpninfo, int proto,
+				 unsigned short port,
+				 const unsigned char *src, int src_len,
+				 const unsigned char *dst, int dst_len, int dport)
 {
 	static const char *udp_files[] = { "/proc/net/udp", "/proc/net/udp6" };
 	static const char *tcp_files[] = { "/proc/net/tcp", "/proc/net/tcp6" };
@@ -157,11 +160,24 @@ static unsigned int uid_for_flow(int proto, unsigned short port)
 	if (ent->proto == proto && ent->port == port && now - ent->stamp < DNS_MAX_TTL)
 		return ent->uid;
 
-	files = (proto == IPPROTO_TCP) ? tcp_files : udp_files;
 	uid = DNS_ATTRIB_UID_UNKNOWN;
-	for (i = 0; i < 2; i++) {
-		if (read_proc_uid(files[i], port, &uid))
-			break;
+
+	/* The client knows the owner natively (on Android, via
+	 * ConnectivityManager); ask it first. */
+	if (vpninfo && vpninfo->uid_lookup) {
+		int u = vpninfo->uid_lookup(vpninfo->cbdata, proto, src, src_len, port,
+					    dst, dst_len, dport);
+		if (u >= 0)
+			uid = (unsigned int)u;
+	}
+
+	/* Fall back to the socket tables where they are readable. */
+	if (uid == DNS_ATTRIB_UID_UNKNOWN) {
+		files = (proto == IPPROTO_TCP) ? tcp_files : udp_files;
+		for (i = 0; i < 2; i++) {
+			if (read_proc_uid(files[i], port, &uid))
+				break;
+		}
 	}
 
 	ent->proto = proto;
@@ -378,7 +394,10 @@ static int build_option(unsigned char *out, int max, int proto, unsigned short p
  * Add the attribution option to one DNS message in place. Returns the new
  * message length, or the original length when nothing changed.
  */
-static int tag_message(unsigned char *msg, int len, int alloc, int proto, unsigned short port)
+static int tag_message(struct openconnect_info *vpninfo, unsigned char *msg, int len, int alloc,
+		       int proto, unsigned short port,
+		       const unsigned char *src, int src_len,
+		       const unsigned char *dst, int dst_len, int dport)
 {
 	unsigned char opt[ATTR_BUF];
 	int optlen, rec, rdlen_off, newsize, i;
@@ -388,7 +407,9 @@ static int tag_message(unsigned char *msg, int len, int alloc, int proto, unsign
 	if (msg[2] & 0x80)		/* not a query */
 		return len;
 
-	optlen = build_option(opt, sizeof(opt), proto, port, (int)uid_for_flow(proto, port));
+	optlen = build_option(opt, sizeof(opt), proto, port,
+			      (int)uid_for_flow(vpninfo, proto, port, src, src_len,
+						dst, dst_len, dport));
 
 	rec = find_opt(msg, len, &rdlen_off);
 	if (rec >= 0) {
@@ -444,7 +465,7 @@ static int tag_message(unsigned char *msg, int len, int alloc, int proto, unsign
  * Entry point: rewrite one packet read from the tun device. Returns the new
  * packet length, unchanged if the packet is not an egress DNS query.
  */
-int oc_dns_attrib_rewrite(unsigned char *pkt, int len, int alloc)
+int oc_dns_attrib_rewrite(struct openconnect_info *vpninfo, unsigned char *pkt, int len, int alloc)
 {
 	int family, proto, off, l4len, ihl = 0;
 
@@ -505,7 +526,12 @@ int oc_dns_attrib_rewrite(unsigned char *pkt, int len, int alloc)
 			return len;
 
 		if (proto == IPPROTO_UDP) {
-			int newlen = tag_message(payload, paylen, alloc - (off + l4len), proto, sport);
+			int newlen = tag_message(vpninfo, payload, paylen, alloc - (off + l4len),
+						 proto, sport,
+						 (family == 4) ? pkt + 12 : pkt + 8,
+						 (family == 4) ? 4 : 16,
+						 (family == 4) ? pkt + 16 : pkt + 24,
+						 (family == 4) ? 4 : 16, dport);
 			int delta = newlen - paylen;
 
 			if (!delta)
@@ -532,8 +558,12 @@ int oc_dns_attrib_rewrite(unsigned char *pkt, int len, int alloc)
 			if (msglen + 2 > paylen)
 				return len;	/* segmented query; leave it alone */
 
-			newlen = tag_message(payload + 2, msglen,
-					     alloc - (off + l4len) - 2, proto, sport);
+			newlen = tag_message(vpninfo, payload + 2, msglen,
+					     alloc - (off + l4len) - 2, proto, sport,
+					     (family == 4) ? pkt + 12 : pkt + 8,
+					     (family == 4) ? 4 : 16,
+					     (family == 4) ? pkt + 16 : pkt + 24,
+					     (family == 4) ? 4 : 16, dport);
 			if (newlen == msglen)
 				return len;
 

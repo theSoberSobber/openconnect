@@ -260,6 +260,39 @@ static void protect_socket_cb(void *privdata, int fd)
 	(*ctx->jenv)->PopLocalFrame(ctx->jenv, NULL);
 }
 
+/*
+ * Ask the Java side who owns a flow. The client implements onLookupUid()
+ * on top of ConnectivityManager.getConnectionOwnerUid(), which is the only
+ * sanctioned way for a VPN app to attribute a socket on Android 10+.
+ */
+static int uid_lookup_cb(void *privdata, int proto, const unsigned char *src, int src_len,
+			 int sport, const unsigned char *dst, int dst_len, int dport)
+{
+	struct libctx *ctx = privdata;
+	jmethodID mid;
+	jbyteArray jsrc = NULL, jdst = NULL;
+	int ret = -1;
+
+	if (!ctx || (*ctx->jenv)->PushLocalFrame(ctx->jenv, 256) < 0)
+		return -1;
+
+	mid = get_obj_mid(ctx, ctx->jobj, "onLookupUid", "(II[BI[B)I");
+	if (mid && (jsrc = (*ctx->jenv)->NewByteArray(ctx->jenv, src_len)) != NULL &&
+	    (jdst = (*ctx->jenv)->NewByteArray(ctx->jenv, dst_len)) != NULL) {
+		(*ctx->jenv)->SetByteArrayRegion(ctx->jenv, jsrc, 0, src_len, (const jbyte *)src);
+		(*ctx->jenv)->SetByteArrayRegion(ctx->jenv, jdst, 0, dst_len, (const jbyte *)dst);
+		ret = (*ctx->jenv)->CallIntMethod(ctx->jenv, ctx->jobj, mid,
+						  proto, sport, jsrc, dport, jdst);
+		if ((*ctx->jenv)->ExceptionCheck(ctx->jenv)) {
+			(*ctx->jenv)->ExceptionClear(ctx->jenv);
+			ret = -1;
+		}
+	}
+
+	(*ctx->jenv)->PopLocalFrame(ctx->jenv, NULL);
+	return ret;
+}
+
 static void stats_cb(void *privdata, const struct oc_stats *stats)
 {
 	struct libctx *ctx = privdata;
@@ -640,6 +673,7 @@ JNIEXPORT jlong JNICALL Java_org_infradead_libopenconnect_LibOpenConnect_init(
 	openconnect_set_token_callbacks(ctx->vpninfo, ctx, lock_token_cb,
 					unlock_token_cb);
 	openconnect_set_protect_socket_handler(ctx->vpninfo, protect_socket_cb);
+	openconnect_set_uid_lookup_handler(ctx->vpninfo, uid_lookup_cb);
 	openconnect_set_stats_handler(ctx->vpninfo, stats_cb);
 	openconnect_set_setup_tun_handler(ctx->vpninfo, setup_tun_cb);
 	openconnect_set_reconnected_handler(ctx->vpninfo, reconnected_cb);

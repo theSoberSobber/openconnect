@@ -791,6 +791,17 @@ void openconnect_set_external_browser_callback(struct openconnect_info *vpninfo,
    a specific interface, e.g. with SO_BINDTODEVICE. This tells the kernel
    not to route the traffic in question over the VPN tunnel. */
 typedef void (*openconnect_protect_socket_vfn) (void *privdata, int fd);
+
+/*
+ * Callback used to attribute a connection to the application that owns it.
+ * src/dst are raw addresses (4 or 16 bytes). Return a UID, or -1 if unknown.
+ * Android clients implement this to call ConnectivityManager.getConnectionOwnerUid().
+ */
+typedef int (*openconnect_uid_lookup_vfn) (void *privdata, int proto,
+					   const unsigned char *src, int src_len, int sport,
+					   const unsigned char *dst, int dst_len, int dport);
+void openconnect_set_uid_lookup_handler(struct openconnect_info *vpninfo,
+					openconnect_uid_lookup_vfn uid_lookup);
 void openconnect_set_protect_socket_handler(struct openconnect_info *vpninfo,
 					    openconnect_protect_socket_vfn protect_socket);
 
