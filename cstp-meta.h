@@ -12,6 +12,9 @@
 
 #define CSTP_UID_UNKNOWN	0xffffffffu
 
+/* generous upper bound for one container: header plus a handful of TLVs */
+#define CSTP_META_MAX		64
+
 struct cstp_meta {
 	unsigned char *buf;
 	int max;
